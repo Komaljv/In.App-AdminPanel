@@ -315,7 +315,7 @@ export default function FaqsPage() {
           <Layers size={24} style={{ color: "var(--color-primary)" }} />
         </div>
 
-        <div className={styles.statCard}>
+        {/* <div className={styles.statCard}>
           <div>
             <div className={styles.statLabel}>Active in Mobile</div>
             <div className={styles.statValue} style={{ color: "#16a34a" }}>
@@ -323,7 +323,7 @@ export default function FaqsPage() {
             </div>
           </div>
           <CheckCircle2 size={24} style={{ color: "#16a34a" }} />
-        </div>
+        </div> */}
 
         <div className={styles.statCard}>
           <div>

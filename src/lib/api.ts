@@ -1221,14 +1221,32 @@ export interface EditExtractedInvoicePayload {
   invoice_number?: string;
   issue_date?: string;
   due_date?: string;
-  total?: string;
-  tax_amount?: string;
-  retention_amount?: string;
+  total?: string | number;
+  tax_amount?: string | number;
+  retention_amount?: string | number;
   paid_in_cash?: boolean;
   counterparty_name?: string;
   counterparty_nif?: string;
-  worker_tax?: string;
+  counterparty_nit?: string;
+  worker_tax?: string | number;
+  direction?: string;
+  items?: Array<{
+    line_no: number;
+    description: string;
+    quantity: string | number;
+    unit?: string;
+    unit_price: string | number;
+    amount: string | number;
+    tax_amount?: string | number;
+  }>;
   [key: string]: any;
+}
+
+export async function getExtractedInvoice(
+  authToken: string,
+  documentId: string
+): Promise<ApiResponse<any>> {
+  return call<any>(`/api/reports/ledger/invoices/${documentId}`, { method: 'GET' }, authToken);
 }
 
 export async function editExtractedInvoice(
@@ -1236,7 +1254,7 @@ export async function editExtractedInvoice(
   documentId: string,
   payload: EditExtractedInvoicePayload
 ): Promise<ApiResponse<any>> {
-  return call<any>(`/api/reports/documents/${documentId}/invoice`, {
+  return call<any>(`/api/reports/ledger/invoices/${documentId}`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
   }, authToken);

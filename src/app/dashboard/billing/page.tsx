@@ -49,6 +49,10 @@ interface SubscriptionStatus {
   subscriptionStatus: string | null;
   trialEndsAt: string | null;
   status?: string | null;
+  extraUsers?: number;
+  extraStorageUnits?: number;
+  effectiveMaxUsers?: number | null;
+  effectiveMaxStorage?: string | null;
   plan?: {
     id: string | null;
     name: string;
@@ -56,6 +60,17 @@ interface SubscriptionStatus {
     maxStorage: string | null;
   };
   usage?: Company["usage"];
+  addons?: Array<{
+    id: string;
+    name: string;
+    addonType: string;
+    price: number;
+    currency: string;
+    interval: string;
+    stripePriceId: string;
+    maxUsers?: number | null;
+    maxStorage?: string | null;
+  }>;
 }
 
 export interface Invoice {
@@ -83,7 +98,15 @@ function formatBytes(bytes: number, decimals = 2) {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
 }
 
-function UsageCell({ usage }: { usage?: Company["usage"] }) {
+function UsageCell({
+  usage,
+  userBreakdown,
+  storageBreakdown
+}: {
+  usage?: Company["usage"];
+  userBreakdown?: string;
+  storageBreakdown?: string;
+}) {
   const usersUsed = usage?.users?.used ?? 0;
   const usersMax = usage?.users?.max ?? 0;
   const usersPercentage = usage?.users?.percentage ?? 0;
@@ -98,7 +121,10 @@ function UsageCell({ usage }: { usage?: Company["usage"] }) {
       <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "#4b5563", fontWeight: 500 }}>
           <span>Users</span>
-          <span>{usersUsed} / {usersMax === 0 ? "Unlimited" : usersMax}</span>
+          <span>
+            {usersUsed} / {usersMax === 0 ? "Unlimited" : usersMax}
+            {userBreakdown ? <span style={{ color: "#7c3aed", marginLeft: "6px", fontWeight: 600 }}>({userBreakdown})</span> : null}
+          </span>
         </div>
         <div style={{ height: "4px", backgroundColor: "#f3f4f6", borderRadius: "4px", overflow: "hidden" }}>
           <div
@@ -116,7 +142,10 @@ function UsageCell({ usage }: { usage?: Company["usage"] }) {
       <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "#4b5563", fontWeight: 500 }}>
           <span>Storage</span>
-          <span>{formatBytes(storageUsed)} / {storageMax === 0 ? "Unlimited" : formatBytes(storageMax)}</span>
+          <span>
+            {formatBytes(storageUsed)} / {storageMax === 0 ? "Unlimited" : formatBytes(storageMax)}
+            {storageBreakdown ? <span style={{ color: "#7c3aed", marginLeft: "6px", fontWeight: 600 }}>({storageBreakdown})</span> : null}
+          </span>
         </div>
         <div style={{ height: "4px", backgroundColor: "#f3f4f6", borderRadius: "4px", overflow: "hidden" }}>
           <div
@@ -152,6 +181,11 @@ export default function BillingPage() {
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+
+  // Extra Plus Addons state
+  const [extraUsers, setExtraUsers] = useState<number>(0);
+  const [extraStorageUnits, setExtraStorageUnits] = useState<number>(0);
+  const [savingAddons, setSavingAddons] = useState(false);
 
   const { showToast } = useToast();
   const { user } = useAuth();
@@ -209,6 +243,11 @@ export default function BillingPage() {
       setStatus(statusRes.data || null);
       setMyCompany(myCompanyRes.data || null);
 
+      if (statusRes.data) {
+        setExtraUsers(statusRes.data.extraUsers || 0);
+        setExtraStorageUnits(statusRes.data.extraStorageUnits || 0);
+      }
+
       if (isSystemAdmin(user) && compRes.success) {
         const compData = compRes.data as any;
         setCompanies(Array.isArray(compData) ? compData : compData.items || compData.data || []);
@@ -229,6 +268,63 @@ export default function BillingPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const handleSaveAddons = async () => {
+    try {
+      setSavingAddons(true);
+      const res = await apiCall<any>(
+        "/api/billing/addons",
+        {
+          method: "POST",
+          body: JSON.stringify({ extraUsers, extraStorageUnits }),
+        },
+        user?.token
+      );
+      if (res.success) {
+        showToast("Extra Plus add-ons updated successfully!", "success");
+        await fetchData();
+      } else {
+        throw new Error(res.message || "Failed to update add-ons");
+      }
+    } catch (err: any) {
+      console.error("Failed to update add-ons:", err);
+      showToast(err.message || "Failed to update add-ons", "error");
+    } finally {
+      setSavingAddons(false);
+    }
+  };
+
+  const handleSwitchPlan = async (targetPlan: Plan) => {
+    if (!targetPlan.stripePriceId) return;
+    const confirmed = window.confirm(
+      `Switch your subscription to ${targetPlan.name} (${targetPlan.price} ${targetPlan.currency}/${targetPlan.interval})?\n\nStripe will automatically apply prorated billing for this change.`
+    );
+    if (!confirmed) return;
+
+    try {
+      setSubscribingTo(targetPlan.stripePriceId);
+      const res = await apiCall<any>(
+        "/api/billing/switch-plan",
+        {
+          method: "POST",
+          body: JSON.stringify({ priceId: targetPlan.stripePriceId }),
+        },
+        user?.token
+      );
+
+      if (res.success) {
+        showToast(`Successfully switched to ${targetPlan.name} plan!`, "success");
+        await fetchData();
+      } else {
+        throw new Error(res.message || "Failed to switch plan");
+      }
+    } catch (err: any) {
+      console.error("Failed to switch plan:", err);
+      showToast(err.message || "Failed to switch plan", "error");
+    } finally {
+      setSubscribingTo(null);
+    }
+  };
 
   const handleSubscribe = async (priceId: string | null) => {
     if (!priceId) {
@@ -598,23 +694,48 @@ export default function BillingPage() {
         });
         
         const usersUsed = nonAdminUsers.length;
-        const usersMax = activePlan?.maxUsers ?? 0;
+        const usersMax = (status as any)?.effectiveMaxUsers ?? activePlan?.maxUsers ?? 0;
         const usersPercentage = usersMax > 0 ? (usersUsed / usersMax) * 100 : 0;
         
         const storageUsed = (myCompany as any).documents?.reduce((acc: number, doc: any) => acc + (doc.fileSize || doc.size || 0), 0) ?? 0;
-        const storageMax = Number(activePlan?.maxStorage || 0);
+        const storageMax = Number((status as any)?.effectiveMaxStorage || activePlan?.maxStorage || 0);
         const storagePercentage = storageMax > 0 ? (storageUsed / storageMax) * 100 : 0;
         
         const calculatedUsage = {
           users: { used: usersUsed, max: usersMax, percentage: usersPercentage },
           storage: { usedStorageBytes: storageUsed, maxBytes: storageMax, percentage: storagePercentage }
         };
+
+        const baseUsers = activePlan?.maxUsers ?? 0;
+        const extraU = status?.extraUsers || 0;
+        const extraS = status?.extraStorageUnits || 0;
+
+        const userBreakdown = extraU > 0 ? `${baseUsers} Base + ${extraU} Extra` : undefined;
+        const storageBreakdown = (extraU > 0 || extraS > 0)
+          ? `${formatBytes(Number(activePlan?.maxStorage || 0))} Base + ${extraU > 0 ? `${extraU * 500}GB ` : ""}${extraS > 0 ? `${extraS}TB ` : ""}Extra`
+          : undefined;
         
         return (
           <div style={{ marginBottom: "2rem", padding: "1.5rem", borderRadius: "12px", border: "1px solid #e5e7eb", background: "#fff", boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1)" }}>
-            <h3 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: "24px", color: "#111827" }}>Current Plan Usage</h3>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "10px" }}>
+              <h3 style={{ fontSize: "1.1rem", fontWeight: 600, color: "#111827", margin: 0 }}>Current Plan Usage</h3>
+              {(extraU > 0 || extraS > 0) && (
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  {extraU > 0 && (
+                    <span style={{ fontSize: "0.75rem", background: "#ede9fe", color: "#6d28d9", fontWeight: 600, padding: "4px 10px", borderRadius: "12px", border: "1px solid #ddd6fe" }}>
+                      ⚡ Active: +{extraU} Extra Plus Users (+{extraU * 500} GB)
+                    </span>
+                  )}
+                  {extraS > 0 && (
+                    <span style={{ fontSize: "0.75rem", background: "#ede9fe", color: "#6d28d9", fontWeight: 600, padding: "4px 10px", borderRadius: "12px", border: "1px solid #ddd6fe" }}>
+                      ⚡ Active: +{extraS} TB Extra Plus Storage
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
             <div style={{ width: "100%" }}>
-              <UsageCell usage={calculatedUsage} />
+              <UsageCell usage={calculatedUsage} userBreakdown={userBreakdown} storageBreakdown={storageBreakdown} />
             </div>
           </div>
         );  
@@ -664,14 +785,27 @@ export default function BillingPage() {
                     <div className={styles.planFooter}>
                       <Button
                         variant={isActive ? "outline" : "primary"}
-                        onClick={() => handleSubscribe(plan.stripePriceId)}
-                        disabled={isSubscribed || !plan.stripePriceId || subscribingTo !== null}
+                        onClick={() => {
+                          if (isActive) return;
+                          if (isSubscribed) {
+                            handleManageBilling();
+                          } else {
+                            handleSubscribe(plan.stripePriceId);
+                          }
+                        }}
+                        disabled={isActive || (!isSubscribed && !plan.stripePriceId) || subscribingTo !== null}
                         fullWidth
                       >
                         {subscribingTo === plan.stripePriceId ? (
                           <Loader2 className={styles.btnSpinner} size={18} />
                         ) : isActive ? (
-                          "Subscribed"
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+                            <Check size={16} style={{ marginRight: "6px", color: "#10b981" }} /> Current Plan
+                          </div>
+                        ) : isSubscribed ? (
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+                            Switch Plan
+                          </div>
                         ) : (
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
                             <Zap size={14} fill="currentColor" style={{ marginRight: "6px" }} /> SUBSCRIBE NOW
@@ -682,6 +816,122 @@ export default function BillingPage() {
                   </div>
                 );
               })}
+          </div>
+
+          {/* Extra Plus Modular Add-ons Section */}
+          <div className={styles.addonsSection}>
+            <div className={styles.addonsHeader}>
+              <div>
+                <h2 className={styles.addonsTitle}>Extra Plus Modular Add-ons</h2>
+                <p className={styles.addonsSubtitle}>
+                  Customise your subscription with extra users and storage without being forced to upgrade your base tier.
+                </p>
+              </div>
+              {isSubscribed && (
+                <Button
+                  variant="primary"
+                  onClick={handleSaveAddons}
+                  disabled={savingAddons}
+                  leftIcon={savingAddons ? <Loader2 className={styles.btnSpinner} size={16} /> : <Zap size={16} />}
+                >
+                  {savingAddons ? "Updating..." : "Update Add-ons"}
+                </Button>
+              )}
+            </div>
+
+            <div className={styles.addonsGrid}>
+              {/* Extra Plus User Card */}
+              <div className={styles.addonCard}>
+                <div className={styles.addonInfo}>
+                  <div className={styles.addonBadge}>+1 User & +500 GB Storage</div>
+                  <h3 className={styles.addonName}>Extra Plus User</h3>
+                  <p className={styles.addonDescription}>
+                    Adds 1 team user seat with an associated 500 GB additional storage allowance per unit.
+                  </p>
+                  <div className={styles.addonPrice}>
+                    <span className={styles.currency}>AOA</span>
+                    <span className={styles.amount}>25,000</span>
+                    <span className={styles.interval}>/month per unit</span>
+                  </div>
+                  {extraUsers > 0 && (
+                    <div style={{ fontSize: "0.8rem", color: "#059669", fontWeight: 600, display: "flex", alignItems: "center", gap: "6px", background: "#ecfdf5", padding: "6px 10px", borderRadius: "8px", border: "1px solid #a7f3d0" }}>
+                      <Check size={15} /> {extraUsers} Unit{extraUsers > 1 ? "s" : ""} Selected (+{extraUsers} User{extraUsers > 1 ? "s" : ""}, +{extraUsers * 500} GB Storage)
+                    </div>
+                  )}
+                </div>
+
+                <div className={styles.addonControls}>
+                  <span className={styles.counterLabel}>Units Active:</span>
+                  <div className={styles.counterGroup}>
+                    <button
+                      type="button"
+                      className={styles.counterBtn}
+                      onClick={() => setExtraUsers((prev) => Math.max(0, prev - 1))}
+                      disabled={!isSubscribed || extraUsers <= 0 || savingAddons}
+                      title="Decrease Extra Plus Users"
+                    >
+                      -
+                    </button>
+                    <span className={styles.counterValue}>{extraUsers}</span>
+                    <button
+                      type="button"
+                      className={styles.counterBtn}
+                      onClick={() => setExtraUsers((prev) => prev + 1)}
+                      disabled={!isSubscribed || savingAddons}
+                      title="Increase Extra Plus Users"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Extra Plus Storage Card */}
+              <div className={styles.addonCard}>
+                <div className={styles.addonInfo}>
+                  <div className={styles.addonBadge}>+1 TB Storage</div>
+                  <h3 className={styles.addonName}>Extra Plus Storage</h3>
+                  <p className={styles.addonDescription}>
+                    Independently purchasable 1 TB additional cloud storage capacity for your company files.
+                  </p>
+                  <div className={styles.addonPrice}>
+                    <span className={styles.currency}>AOA</span>
+                    <span className={styles.amount}>50,000</span>
+                    <span className={styles.interval}>/month per unit</span>
+                  </div>
+                  {extraStorageUnits > 0 && (
+                    <div style={{ fontSize: "0.8rem", color: "#059669", fontWeight: 600, display: "flex", alignItems: "center", gap: "6px", background: "#ecfdf5", padding: "6px 10px", borderRadius: "8px", border: "1px solid #a7f3d0" }}>
+                      <Check size={15} /> {extraStorageUnits} Unit{extraStorageUnits > 1 ? "s" : ""} Selected (+{extraStorageUnits} TB Cloud Storage)
+                    </div>
+                  )}
+                </div>
+
+                <div className={styles.addonControls}>
+                  <span className={styles.counterLabel}>Units Active:</span>
+                  <div className={styles.counterGroup}>
+                    <button
+                      type="button"
+                      className={styles.counterBtn}
+                      onClick={() => setExtraStorageUnits((prev) => Math.max(0, prev - 1))}
+                      disabled={!isSubscribed || extraStorageUnits <= 0 || savingAddons}
+                      title="Decrease Extra Plus Storage"
+                    >
+                      -
+                    </button>
+                    <span className={styles.counterValue}>{extraStorageUnits}</span>
+                    <button
+                      type="button"
+                      className={styles.counterBtn}
+                      onClick={() => setExtraStorageUnits((prev) => prev + 1)}
+                      disabled={!isSubscribed || savingAddons}
+                      title="Increase Extra Plus Storage"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Invoices and Billing History Section */}

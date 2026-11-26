@@ -225,7 +225,7 @@ export default function InviteModal({ isOpen, onClose, onSuccess }: InviteModalP
 
      
           {/* Department selection */}
-          <div className="form-group">
+          {/* <div className="form-group">
             <label className="form-label">
               <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <ShieldCheck size={13} /> Assign Department (Optional)
@@ -254,7 +254,7 @@ export default function InviteModal({ isOpen, onClose, onSuccess }: InviteModalP
                 <ChevronDown className={styles.selectChevron} size={16} />
               </div>
             )}
-          </div>
+          </div> */}
 
           <div className={styles.infoBox}>
             <p className={styles.infoText}>

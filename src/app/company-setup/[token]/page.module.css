@@ -278,7 +278,28 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.credentialCol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inputWrap {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
 }
 
 /* ── Field group (icon + input) ── */
@@ -291,6 +312,8 @@
   border-radius: 12px;
   padding: 12px 16px;
   transition: all 0.3s ease;
+  min-height: 48px;
+  box-sizing: border-box;
 }
 
 .fieldGroup:focus-within {
@@ -305,6 +328,7 @@
   align-items: center;
   justify-content: center;
   transition: color 0.3s ease;
+  flex-shrink: 0;
 }
 
 .fieldGroup:focus-within .fieldIcon {
@@ -313,14 +337,29 @@
 
 .fieldInput {
   flex: 1;
-  background: transparent;
-  border: none;
+  background: transparent !important;
+  border: none !important;
   font-size: var(--text-base);
-    line-height: var(--line-height-base);
-  color: #FFFFFF;
+  line-height: var(--line-height-base);
+  color: #FFFFFF !important;
   padding: 0;
-  outline: none;
+  outline: none !important;
   width: 100%;
+  box-shadow: none !important;
+}
+
+/* Prevent Chrome / Webkit autofill from turning inputs white with black text */
+.fieldInput:-webkit-autofill,
+.fieldInput:-webkit-autofill:hover, 
+.fieldInput:-webkit-autofill:focus, 
+.fieldInput:-webkit-autofill:active {
+  -webkit-text-fill-color: #FFFFFF !important;
+  -webkit-box-shadow: 0 0 0 1000px #1a1668 inset !important;
+  box-shadow: 0 0 0 1000px #1a1668 inset !important;
+  transition: background-color 5000s ease-in-out 0s;
+  caret-color: #FFFFFF !important;
+  color: #FFFFFF !important;
+  background-color: transparent !important;
 }
 
 .fieldInput::placeholder {
@@ -332,6 +371,16 @@
   color: #FFFFFF;
 }
 
+.selectInput {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.6)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 4px center;
+}
+
 .fieldGroup.readOnly {
   opacity: 0.6;
   background: rgba(255, 255, 255, 0.01);
@@ -341,12 +390,14 @@
 .eyeInline {
   background: none;
   border: none;
-  padding: 0;
-  color: #a1a1aa;
+  padding: 4px;
+  color: rgba(255, 255, 255, 0.6);
   cursor: pointer;
   display: flex;
   align-items: center;
+  justify-content: center;
   transition: color 0.2s, transform 0.2s;
+  flex-shrink: 0;
 }
 
 .eyeInline:hover {
@@ -360,6 +411,17 @@
   align-items: center;
   gap: 10px;
   padding: 0 4px;
+  min-height: 18px;
+}
+
+.matchIndicator {
+  font-size: 11px;
+  font-weight: var(--font-weight-bold);
+  margin-left: 2px;
+}
+
+.helperPlaceholder {
+  min-height: 18px;
 }
 
 .strengthTrack {
@@ -620,6 +682,12 @@
   .logoBadge {
     display: block;
     /* show floating logo on mobile */
+  }
+}
+
+@media (max-width: 640px) {
+  .formGrid {
+    grid-template-columns: 1fr;
   }
 }
 

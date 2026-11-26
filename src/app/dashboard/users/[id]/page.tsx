@@ -15,6 +15,8 @@ import {
   LogIn,
   MailX,
   MailCheck,
+  ExternalLink,
+  Download,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { getUserAnalytics, impersonateUser, revokeUserEmail, type User } from "@/lib/api";
@@ -489,15 +491,37 @@ export default function UserAnalyticsPage() {
                             <p className={styles.noData} style={{ padding: "var(--space-2) 0" }}>No files in this folder.</p>
                           ) : (
                             folderFiles.map((doc) => (
-                              <div key={doc.id} className={styles.nestedFileItem}>
-                                {doc.fileUrl ? (
-                                  <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer" className={styles.nestedFileLink}>
-                                    {doc.fileName}
-                                  </a>
-                                ) : (
-                                  <span>{doc.fileName}</span>
-                                )}
-                                <span className={styles.nestedFileSize}>{formatBytes(doc.fileSize)}</span>
+                              <div key={doc.id} className={styles.nestedFileItem} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                                  <FileText size={14} style={{ color: 'var(--color-primary)', flexShrink: 0 }} />
+                                  {doc.fileUrl ? (
+                                    <a
+                                      href={doc.fileUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className={styles.nestedFileLink}
+                                      title="Open original document"
+                                    >
+                                      {doc.fileName}
+                                    </a>
+                                  ) : (
+                                    <span style={{ fontSize: '0.85rem' }}>{doc.fileName}</span>
+                                  )}
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                                  <span className={styles.nestedFileSize}>{formatBytes(doc.fileSize)}</span>
+                                  {doc.fileUrl && (
+                                    <a
+                                      href={doc.fileUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      title="Open in new tab"
+                                      style={{ color: 'var(--color-primary)', display: 'inline-flex', alignItems: 'center' }}
+                                    >
+                                      <ExternalLink size={13} />
+                                    </a>
+                                  )}
+                                </div>
                               </div>
                             ))
                           )}
@@ -544,15 +568,37 @@ export default function UserAnalyticsPage() {
                             <p className={styles.noData} style={{ padding: "var(--space-2) 0" }}>No files in this category.</p>
                           ) : (
                             categoryFiles.map((doc) => (
-                              <div key={doc.id} className={styles.nestedFileItem}>
-                                {doc.fileUrl ? (
-                                  <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer" className={styles.nestedFileLink}>
-                                    {doc.fileName}
-                                  </a>
-                                ) : (
-                                  <span>{doc.fileName}</span>
-                                )}
-                                <span className={styles.nestedFileSize}>{formatBytes(doc.fileSize)}</span>
+                              <div key={doc.id} className={styles.nestedFileItem} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                                  <FileText size={14} style={{ color: 'var(--color-primary)', flexShrink: 0 }} />
+                                  {doc.fileUrl ? (
+                                    <a
+                                      href={doc.fileUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className={styles.nestedFileLink}
+                                      title="Open original document"
+                                    >
+                                      {doc.fileName}
+                                    </a>
+                                  ) : (
+                                    <span style={{ fontSize: '0.85rem' }}>{doc.fileName}</span>
+                                  )}
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                                  <span className={styles.nestedFileSize}>{formatBytes(doc.fileSize)}</span>
+                                  {doc.fileUrl && (
+                                    <a
+                                      href={doc.fileUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      title="Open in new tab"
+                                      style={{ color: 'var(--color-primary)', display: 'inline-flex', alignItems: 'center' }}
+                                    >
+                                      <ExternalLink size={13} />
+                                    </a>
+                                  )}
+                                </div>
                               </div>
                             ))
                           )}
@@ -596,7 +642,7 @@ export default function UserAnalyticsPage() {
                     <div className={styles.timelineMeta}>
                       <span className={styles.timelineFile} title={doc.fileName}>
                         {doc.fileUrl ? (
-                          <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--color-primary)", textDecoration: "underline" }}>
+                          <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--color-primary)", textDecoration: "none", fontWeight: 600 }}>
                             {doc.fileName.length > 25 ? doc.fileName.substring(0, 25) + "..." : doc.fileName}
                           </a>
                         ) : (
@@ -608,7 +654,54 @@ export default function UserAnalyticsPage() {
                         {new Date(doc.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
-                    <div className={styles.listItemSub}>Size: {formatBytes(doc.fileSize)}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '4px' }}>
+                      <div className={styles.listItemSub}>Size: {formatBytes(doc.fileSize)}</div>
+                      {doc.fileUrl && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <a
+                            href={doc.fileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              fontSize: '0.75rem',
+                              padding: '2px 8px',
+                              borderRadius: '4px',
+                              background: 'var(--color-primary-light, rgba(124, 58, 237, 0.1))',
+                              color: 'var(--color-primary, #7c3aed)',
+                              textDecoration: 'none',
+                              fontWeight: 500
+                            }}
+                            title="Open original document in new tab"
+                          >
+                            <ExternalLink size={11} /> Open
+                          </a>
+                          <a
+                            href={doc.fileUrl}
+                            download={doc.fileName}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              fontSize: '0.75rem',
+                              padding: '2px 8px',
+                              borderRadius: '4px',
+                              background: 'var(--color-border-subtle, #f3f4f6)',
+                              color: 'var(--text-secondary, #4b5563)',
+                              textDecoration: 'none',
+                              fontWeight: 500
+                            }}
+                            title="Download original document"
+                          >
+                            <Download size={11} /> Download
+                          </a>
+                        </div>
+                      )}
+                    </div>
                     <div className={styles.timelineTags}>
                       <span className={styles.timelineTag}>{doc.category.name}</span>
                       {doc.folder && (

@@ -47,6 +47,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (user) {
+      debugger
       setProfileName(user.name || "");
       setProfileEmail(user.email || "");
       setProfileCountry((user as any).country || "");

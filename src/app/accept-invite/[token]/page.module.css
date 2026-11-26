@@ -310,14 +310,28 @@
 
 .fieldInput {
   flex: 1;
-  background: transparent;
-  border: none;
+  background: transparent !important;
+  border: none !important;
   font-size: var(--text-base);
-    line-height: var(--line-height-base);
-  color: #FFFFFF;
+  line-height: var(--line-height-base);
+  color: #FFFFFF !important;
   padding: 0;
-  outline: none;
+  outline: none !important;
   width: 100%;
+}
+
+/* Prevent Chrome / Webkit autofill from turning inputs white with black text */
+.fieldInput:-webkit-autofill,
+.fieldInput:-webkit-autofill:hover, 
+.fieldInput:-webkit-autofill:focus, 
+.fieldInput:-webkit-autofill:active {
+  -webkit-text-fill-color: #FFFFFF !important;
+  -webkit-box-shadow: 0 0 0 1000px #1a1668 inset !important;
+  box-shadow: 0 0 0 1000px #1a1668 inset !important;
+  transition: background-color 5000s ease-in-out 0s;
+  caret-color: #FFFFFF !important;
+  color: #FFFFFF !important;
+  background-color: transparent !important;
 }
 
 .fieldInput::placeholder {

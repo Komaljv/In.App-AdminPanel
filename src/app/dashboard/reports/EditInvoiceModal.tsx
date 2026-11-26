@@ -1,10 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, FileText, CheckCircle2, AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/Button/Button";
+import { X, FileText, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/Input/Input";
-import { editExtractedInvoice, type ReportDocumentItem } from "@/lib/api";
+import {
+  editExtractedInvoice,
+  getExtractedInvoice,
+  type ReportDocumentItem,
+  type EditExtractedInvoicePayload,
+} from "@/lib/api";
 import { useToast } from "@/lib/toast-context";
 import styles from "./EditInvoiceModal.module.css";
 
@@ -36,11 +40,13 @@ export default function EditInvoiceModal({
   const [workerTax, setWorkerTax] = useState("");
   const [paidInCash, setPaidInCash] = useState(false);
 
+  const [fetchingDetails, setFetchingDetails] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (document) {
+    if (document && isOpen) {
+      // 1. Pre-fill immediately with current document row data
       setInvoiceNumber(document.invoice_number || "");
       setCounterpartyName(document.counterparty_name || document.counterparty || "");
       setCounterpartyNif(document.counterparty_nif || "");
@@ -49,11 +55,46 @@ export default function EditInvoiceModal({
       setTotal(document.total || "");
       setTaxAmount(document.tax_amount || "");
       setRetentionAmount(document.retention_amount || "");
-      setWorkerTax(document.worker_tax || "");
+      setWorkerTax(document.worker_tax || "0.00");
       setPaidInCash(Boolean(document.paid_in_cash));
       setError(null);
+
+      // 2. Fetch authoritative extracted details from ledger API if available
+      if (authToken && document.document_id) {
+        setFetchingDetails(true);
+        getExtractedInvoice(authToken, document.document_id)
+          .then((res) => {
+            if (res.success && res.data) {
+              const data = res.data;
+              if (data.invoice_number) setInvoiceNumber(data.invoice_number);
+              if (data.counterparty_name) setCounterpartyName(data.counterparty_name);
+              if (data.counterparty_nif || data.counterparty_nit) {
+                setCounterpartyNif(data.counterparty_nif || data.counterparty_nit);
+              }
+              if (data.issue_date) setIssueDate(data.issue_date.split("T")[0]);
+              if (data.due_date) setDueDate(data.due_date.split("T")[0]);
+              if (data.total !== undefined && data.total !== null) setTotal(String(data.total));
+              if (data.tax_amount !== undefined && data.tax_amount !== null) setTaxAmount(String(data.tax_amount));
+              if (data.retention_amount !== undefined && data.retention_amount !== null) {
+                setRetentionAmount(String(data.retention_amount));
+              }
+              if (data.worker_tax !== undefined && data.worker_tax !== null) {
+                setWorkerTax(String(data.worker_tax));
+              }
+              if (data.paid_in_cash !== undefined) {
+                setPaidInCash(Boolean(data.paid_in_cash));
+              }
+            }
+          })
+          .catch((err) => {
+            console.warn("Could not fetch ledger details for document:", err);
+          })
+          .finally(() => {
+            setFetchingDetails(false);
+          });
+      }
     }
-  }, [document]);
+  }, [document, isOpen, authToken]);
 
   if (!isOpen || !document) return null;
 
@@ -65,10 +106,11 @@ export default function EditInvoiceModal({
     setError(null);
 
     try {
-      const payload = {
+      const payload: EditExtractedInvoicePayload = {
         invoice_number: invoiceNumber || undefined,
         counterparty_name: counterpartyName || undefined,
         counterparty_nif: counterpartyNif || undefined,
+        counterparty_nit: counterpartyNif || undefined,
         issue_date: issueDate || undefined,
         due_date: dueDate || undefined,
         total: total || undefined,
@@ -95,20 +137,33 @@ export default function EditInvoiceModal({
   };
 
   return (
-    <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={styles.modal}>
+    <div
+      className={styles.overlay}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !saving) onClose();
+      }}
+    >
+      <div className={styles.modal} role="dialog" aria-modal="true">
         {/* Modal Header */}
         <div className={styles.header}>
           <div className={styles.headerTitle}>
             <div className={styles.iconCircle}>
-              <FileText size={20} />
+              <FileText size={22} />
             </div>
             <div>
               <h2>Edit Extracted Invoice</h2>
-              <p className={styles.docSubtitle}>{document.file_name}</p>
+              <p className={styles.docSubtitle} title={document.document_id}>
+                {document.document_id}
+              </p>
             </div>
           </div>
-          <button className={styles.closeBtn} onClick={onClose} aria-label="Close modal">
+          <button
+            type="button"
+            className={styles.closeBtn}
+            onClick={onClose}
+            disabled={saving}
+            aria-label="Close modal"
+          >
             <X size={18} />
           </button>
         </div>
@@ -122,19 +177,24 @@ export default function EditInvoiceModal({
             </div>
           )}
 
+          {/* Row 1: Invoice Number & Total Amount */}
           <div className={styles.grid2}>
             <div className={styles.formGroup}>
-              <label>Invoice Number</label>
+              <label htmlFor="modal-invoice-number">Invoice Number</label>
               <Input
+                id="modal-invoice-number"
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
-                placeholder="e.g. FT 2026/001"
+                placeholder="e.g. FT 2026/1046"
               />
             </div>
 
             <div className={styles.formGroup}>
-              <label>Total Amount ({document.currency || "AOA"})</label>
+              <label htmlFor="modal-total-amount">
+                Total Amount ({document.currency || "AOA"})
+              </label>
               <Input
+                id="modal-total-amount"
                 type="text"
                 value={total}
                 onChange={(e) => setTotal(e.target.value)}
@@ -143,30 +203,35 @@ export default function EditInvoiceModal({
             </div>
           </div>
 
+          {/* Row 2: Counterparty Name & NIF */}
           <div className={styles.grid2}>
             <div className={styles.formGroup}>
-              <label>Counterparty / Supplier Name</label>
+              <label htmlFor="modal-counterparty-name">Counterparty / Supplier Name</label>
               <Input
+                id="modal-counterparty-name"
                 value={counterpartyName}
                 onChange={(e) => setCounterpartyName(e.target.value)}
-                placeholder="Company or Person name"
+                placeholder="e.g. Angola Telecom"
               />
             </div>
 
             <div className={styles.formGroup}>
-              <label>Counterparty NIF</label>
+              <label htmlFor="modal-counterparty-nif">Counterparty NIF</label>
               <Input
+                id="modal-counterparty-nif"
                 value={counterpartyNif}
                 onChange={(e) => setCounterpartyNif(e.target.value)}
-                placeholder="e.g. 5412345678"
+                placeholder="e.g. 500123456"
               />
             </div>
           </div>
 
+          {/* Row 3: Issue Date & Due Date */}
           <div className={styles.grid2}>
             <div className={styles.formGroup}>
-              <label>Issue Date</label>
+              <label htmlFor="modal-issue-date">Issue Date</label>
               <Input
+                id="modal-issue-date"
                 type="date"
                 value={issueDate}
                 onChange={(e) => setIssueDate(e.target.value)}
@@ -174,8 +239,9 @@ export default function EditInvoiceModal({
             </div>
 
             <div className={styles.formGroup}>
-              <label>Due Date</label>
+              <label htmlFor="modal-due-date">Due Date</label>
               <Input
+                id="modal-due-date"
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
@@ -183,10 +249,12 @@ export default function EditInvoiceModal({
             </div>
           </div>
 
+          {/* Row 4: VAT, Retention, Worker Tax */}
           <div className={styles.grid3}>
             <div className={styles.formGroup}>
-              <label>VAT / Tax Amount</label>
+              <label htmlFor="modal-vat-amount">VAT / Tax Amount</label>
               <Input
+                id="modal-vat-amount"
                 type="text"
                 value={taxAmount}
                 onChange={(e) => setTaxAmount(e.target.value)}
@@ -195,8 +263,9 @@ export default function EditInvoiceModal({
             </div>
 
             <div className={styles.formGroup}>
-              <label>Retention (WHT 6.5%)</label>
+              <label htmlFor="modal-retention-amount">Retention (WHT 6.5%)</label>
               <Input
+                id="modal-retention-amount"
                 type="text"
                 value={retentionAmount}
                 onChange={(e) => setRetentionAmount(e.target.value)}
@@ -205,8 +274,9 @@ export default function EditInvoiceModal({
             </div>
 
             <div className={styles.formGroup}>
-              <label>Worker Tax (IRT)</label>
+              <label htmlFor="modal-worker-tax">Worker Tax (IRT)</label>
               <Input
+                id="modal-worker-tax"
                 type="text"
                 value={workerTax}
                 onChange={(e) => setWorkerTax(e.target.value)}
@@ -215,7 +285,8 @@ export default function EditInvoiceModal({
             </div>
           </div>
 
-          <div className={styles.checkboxGroup}>
+          {/* Row 5: Paid in Cash */}
+          {/* <div className={styles.checkboxGroup}>
             <label className={styles.checkboxLabel}>
               <input
                 type="checkbox"
@@ -225,21 +296,38 @@ export default function EditInvoiceModal({
               />
               <span>Paid in Cash</span>
             </label>
-            <span className={styles.checkboxHint}>Indicates settlement took place outside bank transfers</span>
-          </div>
+            <span className={styles.checkboxHint}>
+              Indicates settlement took place outside bank transfers
+            </span>
+          </div> */}
 
+          {/* Row 6: Modal Actions */}
           <div className={styles.actions}>
-            <Button variant="outline" type="button" onClick={onClose} disabled={saving}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              type="submit"
+            <button
+              type="button"
+              className={styles.cancelButton}
+              onClick={onClose}
               disabled={saving}
-              leftIcon={<CheckCircle2 size={16} />}
             >
-              {saving ? "Saving & Recalculating..." : "Save & Recalculate"}
-            </Button>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className={styles.saveButton}
+              disabled={saving}
+            >
+              {saving ? (
+                <>
+                  <Loader2 size={16} className={styles.spin} />
+                  <span>SAVING & RECALCULATING...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 size={16} />
+                  <span>SAVE & RECALCULATE</span>
+                </>
+              )}
+            </button>
           </div>
         </form>
       </div>

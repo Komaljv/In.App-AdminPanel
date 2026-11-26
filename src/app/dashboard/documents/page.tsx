@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, Suspense, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
-import { Search, Filter, FileText, Download, History, Share2 } from "lucide-react";
+import { Search, Filter, FileText, Download, History, Share2, ExternalLink, X, Folder as FolderIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { searchDocuments } from "@/lib/api";
 import { useToast } from "@/lib/toast-context";
@@ -11,14 +11,12 @@ import styles from "./page.module.css";
 import DocumentVersionsModal from "./DocumentVersionsModal";
 import ShareModal from "./ShareModal";
 import MoveModal from "@/components/move-modal/MoveModal";
-import { Folder as FolderIcon } from "lucide-react";
 
 // Unified Components
 import { Button } from "@/components/ui/Button/Button";
 import { Input } from "@/components/ui/Input/Input";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Table, type Column } from "@/components/ui/Table/Table";
-
 
 interface DocumentItem {
   id: string;
@@ -27,6 +25,8 @@ interface DocumentItem {
   fileSize: number;
   createdAt: string;
   folderId?: string;
+  fileUrl?: string;
+  fileKey?: string;
   category?: {
     id: string;
     name: string;
@@ -47,11 +47,34 @@ function DocumentsPageContent() {
   
   const searchParams = useSearchParams();
   const [categoryId, setCategoryId] = useState(searchParams.get("categoryId") || "");
+  const [folderId, setFolderId] = useState(searchParams.get("folderId") || "");
   const LIMIT = 20;
 
   const [selectedDocument, setSelectedDocument] = useState<{ id: string; name: string } | null>(null);
   const [shareTarget, setShareTarget] = useState<{ id: string; name: string } | null>(null);
   const [moveTarget, setMoveTarget] = useState<{ id: string; name: string; categoryId?: string; folderId?: string } | null>(null);
+
+  const handleOpenDocument = (doc: DocumentItem) => {
+    if (doc.fileUrl) {
+      window.open(doc.fileUrl, "_blank", "noopener,noreferrer");
+    } else {
+      showToast("Document file URL is not available", "info");
+    }
+  };
+
+  const handleDownloadDocument = (doc: DocumentItem) => {
+    if (doc.fileUrl) {
+      const a = document.createElement("a");
+      a.href = doc.fileUrl;
+      a.download = doc.fileName;
+      a.target = "_blank";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } else {
+      showToast("Document file URL is not available", "info");
+    }
+  };
 
   const fetchDocuments = useCallback(async () => {
     if (!authUser?.token) return;
@@ -61,6 +84,7 @@ function DocumentsPageContent() {
       limit: LIMIT,
       q: search || undefined,
       categoryId: categoryId || undefined,
+      folderId: folderId || undefined,
     };
     if (!isAdmin && authUser?.id) {
       params.uploadedBy = authUser.id;
@@ -98,7 +122,7 @@ function DocumentsPageContent() {
     } else {
       showToast(res.error || "Failed to load documents", "error");
     }
-  }, [authUser?.token, isAdmin, authUser?.id, authUser?.email, page, search, categoryId, showToast]);
+  }, [authUser?.token, isAdmin, authUser?.id, authUser?.email, page, search, categoryId, folderId, showToast]);
 
   useEffect(() => {
     // simple debounce for search
@@ -139,8 +163,25 @@ function DocumentsPageContent() {
       header: "File Name",
       render: (doc) => (
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <FileText size={16} style={{ color: 'var(--color-primary)' }} />
-          <span style={{ fontWeight: 'var(--font-weight-medium)' }}>{doc.fileName}</span>
+          <FileText size={16} style={{ color: 'var(--color-primary)', flexShrink: 0 }} />
+          {doc.fileUrl ? (
+            <a
+              href={doc.fileUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                fontWeight: 'var(--font-weight-medium)',
+                color: 'var(--color-primary)',
+                textDecoration: 'none',
+              }}
+              className="hover:underline"
+              title="Open original document in browser"
+            >
+              {doc.fileName}
+            </a>
+          ) : (
+            <span style={{ fontWeight: 'var(--font-weight-medium)' }}>{doc.fileName}</span>
+          )}
         </div>
       )
     },
@@ -171,7 +212,29 @@ function DocumentsPageContent() {
       header: "",
       align: "right",
       render: (doc) => (
-        <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end', alignItems: 'center' }}>
+          {doc.fileUrl && (
+            <>
+              <Button 
+                size="sm" 
+                variant="ghost" 
+                leftIcon={<ExternalLink size={14} />} 
+                onClick={() => handleOpenDocument(doc)} 
+                title="Open original document in new tab"
+              >
+                Open
+              </Button>
+              <Button 
+                size="sm" 
+                variant="ghost" 
+                leftIcon={<Download size={14} />} 
+                onClick={() => handleDownloadDocument(doc)} 
+                title="Download original document"
+              >
+                Download
+              </Button>
+            </>
+          )}
           <Button 
             size="sm" 
             variant="ghost" 
@@ -243,6 +306,21 @@ function DocumentsPageContent() {
         <Badge variant="neutral">
           {total} documents total
         </Badge>
+        {folderId && (
+          <span
+            onClick={() => setFolderId("")}
+            title="Click to clear folder filter"
+            style={{ display: 'inline-flex', alignItems: 'center', cursor: 'pointer' }}
+          >
+            <Badge variant="primary">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <FolderIcon size={12} />
+                Folder Filter Active
+                <X size={12} />
+              </span>
+            </Badge>
+          </span>
+        )}
       </div>
 
       <Table

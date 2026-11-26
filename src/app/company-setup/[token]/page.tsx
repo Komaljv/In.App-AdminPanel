@@ -282,147 +282,175 @@ useEffect(() => {
           <p className={styles.subtitle}>Fill in your details to complete registration</p>
 
           <form onSubmit={handleSubmit} className={styles.form}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', alignItems: 'start' }}>
-            {/* Row 1: Company Name */}
-            <div className={`${styles.fieldGroup} ${styles.readOnly}`} style={{ marginBottom: 0 }}>
-              <div className={styles.fieldIcon}><Building2 size={18} /></div>
-              <input
-                id="company-name"
-                type="text"
-                className={styles.fieldInput}
-                placeholder="Company name"
-                value={form.companyName}
-                readOnly
-              />
-            </div>
-
-            {/* Row 2: VAT N° */}
-            <div className={styles.fieldGroup} style={{ marginBottom: 0 }}>
-              <div className={styles.fieldIcon}><Hash size={18} /></div>
-              <input
-                id="fiscal-number"
-                type="text"
-                className={styles.fieldInput}
-                placeholder="VAT N°"
-                value={form.fiscalNumber}
-                onChange={handleVatChange}
-              />
-            </div>
-
-            {/* Row 3: Master Name */}
-            <div className={styles.fieldGroup} style={{ marginBottom: 0 }}>
-              <div className={styles.fieldIcon}><Building2 size={18} /></div>
-              <input
-                id="master-name"
-                type="text"
-                className={styles.fieldInput}
-                placeholder="Master name"
-                value={form.masterName}
-                readOnly
-              />
-            </div>
-            
-            <div className={styles.fieldGroup} style={{ marginBottom: 0 }}>
-              <div className={styles.fieldIcon}><User size={18} /></div>
-              <input
-                id="user-name"
-                type="text"
-                className={styles.fieldInput}
-                placeholder="Your Full Name"
-                value={form.userName}
-                onChange={set("userName")}
-              />
-            </div>
-
-            {/* Row 4: Master Email (auto-filled, editable) */}
-            <div className={`${styles.fieldGroup} ${styles.readOnly}`} style={{ marginBottom: 0 }}>
-              <div className={styles.fieldIcon}><Mail size={18} /></div>
-              <input
-                id="master-email"
-                type="email"
-                className={styles.fieldInput}
-                placeholder="Master email"
-                value={form.masterEmail}
-                readOnly
-              />
-            </div>
-
-
-
-            {/* Row 6: Password */}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <div className={styles.fieldGroup} style={{ marginBottom: 0 }}>
-                <div className={styles.fieldIcon}><Lock size={18} /></div>
-                <div style={{ flex: 1, position: "relative", display: 'flex' }}>
-                  <input
-                    id="new-password"
-                    type={showPwd ? "text" : "password"}
-                    className={styles.fieldInput}
-                    placeholder="Password"
-                    value={form.password}
-                    onChange={set("password")}
-                    style={{ paddingRight: 40, width: "100%" }}
-                    required
-                  />
-                  <button type="button" className={styles.eyeInline} onClick={() => setShowPwd(!showPwd)}>
-                    {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Password strength */}
-              {form.password && (
-                <div className={styles.strengthBar} style={{ marginTop: '8px' }}>
-                  <div className={styles.strengthTrack}>
-                    {[1, 2, 3, 4].map((i) => (
-                      <div
-                        key={i}
-                        className={styles.strengthSegment}
-                        style={{ background: i <= strength ? strengthColor : "#e8e8e8" }}
-                      />
-                    ))}
-                  </div>
-                  <span className={styles.strengthLabel} style={{ color: strengthColor }}>{strengthLabel}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Row 7: Confirm Password */}
-            <div className={styles.fieldGroup} style={{ marginBottom: 0 }}>
-              <div className={styles.fieldIcon}><Lock size={18} /></div>
-              <div style={{ flex: 1, position: "relative", display: 'flex' }}>
+            <div className={styles.formGrid}>
+              {/* Row 1, Col 1: Company Name */}
+              <div className={`${styles.fieldGroup} ${styles.readOnly}`}>
+                <div className={styles.fieldIcon}><Building2 size={18} /></div>
                 <input
-                  id="confirm-password"
-                  type={showConfirm ? "text" : "password"}
+                  id="company-name"
+                  type="text"
                   className={styles.fieldInput}
-                  placeholder="Confirm password"
-                  value={form.confirmPassword}
-                  onChange={set("confirmPassword")}
-                  style={{ paddingRight: 40, width: "100%" }}
-                  required
+                  placeholder="Company name"
+                  value={form.companyName}
+                  readOnly
                 />
-                <button type="button" className={styles.eyeInline} onClick={() => setShowConfirm(!showConfirm)}>
-                  {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
               </div>
-            </div>
 
-            {/* Row 8: Location */}
-            <div className={styles.fieldGroup} style={{ marginBottom: 0, gridColumn: '1 / -1' }}>
-              <div className={styles.fieldIcon}><Globe size={18} /></div>
-              <select
-                id="country"
-                className={styles.fieldInput}
-                value={form.country}
-                onChange={set("country")}
-                style={{ appearance: 'none', cursor: 'pointer' }}
-              >
-                <option value="">Select Location</option>
-                {COUNTRIES.map(c => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
+              {/* Row 1, Col 2: VAT N° */}
+              <div className={styles.fieldGroup}>
+                <div className={styles.fieldIcon}><Hash size={18} /></div>
+                <input
+                  id="fiscal-number"
+                  type="text"
+                  className={styles.fieldInput}
+                  placeholder="VAT N°"
+                  value={form.fiscalNumber}
+                  onChange={handleVatChange}
+                />
+              </div>
+
+              {/* Row 2, Col 1: Master Name */}
+              <div className={`${styles.fieldGroup} ${styles.readOnly}`}>
+                <div className={styles.fieldIcon}><Building2 size={18} /></div>
+                <input
+                  id="master-name"
+                  type="text"
+                  className={styles.fieldInput}
+                  placeholder="Master name"
+                  value={form.masterName}
+                  readOnly
+                />
+              </div>
+
+              {/* Row 2, Col 2: Your Full Name */}
+              <div className={styles.fieldGroup}>
+                <div className={styles.fieldIcon}><User size={18} /></div>
+                <input
+                  id="user-name"
+                  type="text"
+                  className={styles.fieldInput}
+                  placeholder="Your Full Name"
+                  value={form.userName}
+                  onChange={set("userName")}
+                />
+              </div>
+
+              {/* Row 3, Col 1: Master Email */}
+              <div className={`${styles.fieldGroup} ${styles.readOnly}`}>
+                <div className={styles.fieldIcon}><Mail size={18} /></div>
+                <input
+                  id="master-email"
+                  type="email"
+                  className={styles.fieldInput}
+                  placeholder="Master email"
+                  value={form.masterEmail}
+                  readOnly
+                />
+              </div>
+
+              {/* Row 3, Col 2: Location */}
+              <div className={styles.fieldGroup}>
+                <div className={styles.fieldIcon}><Globe size={18} /></div>
+                <select
+                  id="country"
+                  className={`${styles.fieldInput} ${styles.selectInput}`}
+                  value={form.country}
+                  onChange={set("country")}
+                >
+                  <option value="">Select Location</option>
+                  {COUNTRIES.map(c => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Row 4, Col 1: Password */}
+              <div className={styles.credentialCol}>
+                <div className={styles.fieldGroup}>
+                  <div className={styles.fieldIcon}><Lock size={18} /></div>
+                  <div className={styles.inputWrap}>
+                    <input
+                      id="new-password"
+                      type={showPwd ? "text" : "password"}
+                      className={styles.fieldInput}
+                      placeholder="Password"
+                      value={form.password}
+                      onChange={set("password")}
+                      autoComplete="new-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className={styles.eyeInline}
+                      onClick={() => setShowPwd(!showPwd)}
+                      aria-label="Toggle password visibility"
+                    >
+                      {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Password strength */}
+                {form.password ? (
+                  <div className={styles.strengthBar}>
+                    <div className={styles.strengthTrack}>
+                      {[1, 2, 3, 4].map((i) => (
+                        <div
+                          key={i}
+                          className={styles.strengthSegment}
+                          style={{ background: i <= strength ? strengthColor : "rgba(255, 255, 255, 0.2)" }}
+                        />
+                      ))}
+                    </div>
+                    <span className={styles.strengthLabel} style={{ color: strengthColor }}>{strengthLabel}</span>
+                  </div>
+                ) : (
+                  <div className={styles.helperPlaceholder} />
+                )}
+              </div>
+
+              {/* Row 4, Col 2: Confirm Password */}
+              <div className={styles.credentialCol}>
+                <div className={styles.fieldGroup}>
+                  <div className={styles.fieldIcon}><Lock size={18} /></div>
+                  <div className={styles.inputWrap}>
+                    <input
+                      id="confirm-password"
+                      type={showConfirm ? "text" : "password"}
+                      className={styles.fieldInput}
+                      placeholder="Confirm password"
+                      value={form.confirmPassword}
+                      onChange={set("confirmPassword")}
+                      autoComplete="new-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className={styles.eyeInline}
+                      onClick={() => setShowConfirm(!showConfirm)}
+                      aria-label="Toggle confirm password visibility"
+                    >
+                      {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Password match indicator */}
+                {form.confirmPassword ? (
+                  <div className={styles.strengthBar}>
+                    <span
+                      className={styles.matchIndicator}
+                      style={{
+                        color: form.password === form.confirmPassword ? "#10b981" : "#ef4444",
+                      }}
+                    >
+                      {form.password === form.confirmPassword ? "✓ Passwords match" : "✗ Passwords do not match"}
+                    </span>
+                  </div>
+                ) : (
+                  <div className={styles.helperPlaceholder} />
+                )}
+              </div>
             </div>
 
             {/* Error */}
