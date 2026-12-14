@@ -49,6 +49,7 @@ export default function AcceptInvitePage() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [success, setSuccess] = useState(false);
   const [verifying, setVerifying] = useState(true);
   const [inviteData, setInviteData] = useState<any>(null);
@@ -92,6 +93,7 @@ useEffect(() => {
   const handleVatChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setForm((f) => ({ ...f, fiscalNumber: val }));
+    setFieldErrors((prev) => ({ ...prev, fiscalNumber: "" }));
     
     if (val.trim()) {
       const vatClean = val.replace(/[\s\-]/g, "");
@@ -128,30 +130,54 @@ useEffect(() => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    const errors: Record<string, string> = {};
 
-    if (!form.userName.trim()) { setError("User name is required."); return; }
-    if (!form.masterEmail.trim()) { setError("Email is required."); return; }
-    
-    if (form.fiscalNumber) {
+    if (!form.userName.trim()) {
+      errors.userName = "Full name is required.";
+    }
+
+    if (!form.fiscalNumber.trim()) {
+      errors.fiscalNumber = "VAT number is required.";
+    } else {
       const vatClean = form.fiscalNumber.replace(/[\s\-]/g, "");
       if (!/^[a-zA-Z0-9]{5,20}$/.test(vatClean) || !/[0-9]/.test(vatClean)) {
-        setError("Please enter a valid VAT number containing numbers (5-20 chars).");
-        return;
+        errors.fiscalNumber = "Valid VAT number required (5-20 chars, with numbers).";
       }
+    }
+
+    if (!form.country) {
+      errors.country = "Please select a location.";
+    }
+
+    if (!form.password) {
+      errors.password = "Password is required.";
+    } else if (form.password.length < 8) {
+      errors.password = "Password must be at least 8 characters.";
+    }
+
+    if (!form.confirmPassword) {
+      errors.confirmPassword = "Confirm password is required.";
+    } else if (form.password && form.password !== form.confirmPassword) {
+      errors.confirmPassword = "Passwords do not match.";
+    }
+
+    if (!form.masterEmail.trim()) {
+      setError("Email is required.");
     }
 
     if (form.phoneNumber) {
       const phoneClean = form.phoneNumber.replace(/[\s\-()]/g, "");
       if (!/^\+?[0-9]{7,15}$/.test(phoneClean)) {
-        setError("Please enter a valid phone number (7-15 digits).");
-        return;
+        errors.phoneNumber = "Please enter a valid phone number (7-15 digits).";
       }
     }
 
-    if (!form.password) { setError("Password is required."); return; }
-    if (form.password.length < 8) { setError("Password must be at least 8 characters."); return; }
-    if (form.password !== form.confirmPassword) { setError("Passwords do not match."); return; }
-    if (!form.country) { setError("Please select a country."); return; }
+    if (Object.keys(errors).length > 0 || !form.masterEmail.trim()) {
+      setFieldErrors(errors);
+      return;
+    }
+
+    setFieldErrors({});
 
     setLoading(true);
     const res = await completeCompanyRegistration(token, form.password, {
@@ -281,7 +307,7 @@ useEffect(() => {
           <h1 className={styles.title}>Create Account</h1>
           <p className={styles.subtitle}>Fill in your details to complete registration</p>
 
-          <form onSubmit={handleSubmit} className={styles.form}>
+          <form onSubmit={handleSubmit} noValidate className={styles.form}>
             <div className={styles.formGrid}>
               {/* Row 1, Col 1: Company Name */}
               <div className={`${styles.fieldGroup} ${styles.readOnly}`}>
@@ -297,16 +323,19 @@ useEffect(() => {
               </div>
 
               {/* Row 1, Col 2: VAT N° */}
-              <div className={styles.fieldGroup}>
-                <div className={styles.fieldIcon}><Hash size={18} /></div>
-                <input
-                  id="fiscal-number"
-                  type="text"
-                  className={styles.fieldInput}
-                  placeholder="VAT N°"
-                  value={form.fiscalNumber}
-                  onChange={handleVatChange}
-                />
+              <div className={styles.fieldWrapper}>
+                <div className={`${styles.fieldGroup} ${fieldErrors.fiscalNumber ? styles.fieldGroupError : ""}`}>
+                  <div className={styles.fieldIcon}><Hash size={18} /></div>
+                  <input
+                    id="fiscal-number"
+                    type="text"
+                    className={styles.fieldInput}
+                    placeholder="VAT N° *"
+                    value={form.fiscalNumber}
+                    onChange={handleVatChange}
+                  />
+                </div>
+                {fieldErrors.fiscalNumber && <span className={styles.fieldErrorText}>{fieldErrors.fiscalNumber}</span>}
               </div>
 
               {/* Row 2, Col 1: Master Name */}
@@ -323,16 +352,22 @@ useEffect(() => {
               </div>
 
               {/* Row 2, Col 2: Your Full Name */}
-              <div className={styles.fieldGroup}>
-                <div className={styles.fieldIcon}><User size={18} /></div>
-                <input
-                  id="user-name"
-                  type="text"
-                  className={styles.fieldInput}
-                  placeholder="Your Full Name"
-                  value={form.userName}
-                  onChange={set("userName")}
-                />
+              <div className={styles.fieldWrapper}>
+                <div className={`${styles.fieldGroup} ${fieldErrors.userName ? styles.fieldGroupError : ""}`}>
+                  <div className={styles.fieldIcon}><User size={18} /></div>
+                  <input
+                    id="user-name"
+                    type="text"
+                    className={styles.fieldInput}
+                    placeholder="Your Full Name"
+                    value={form.userName}
+                    onChange={(e) => {
+                      setFieldErrors((prev) => ({ ...prev, userName: "" }));
+                      set("userName")(e);
+                    }}
+                  />
+                </div>
+                {fieldErrors.userName && <span className={styles.fieldErrorText}>{fieldErrors.userName}</span>}
               </div>
 
               {/* Row 3, Col 1: Master Email */}
@@ -349,24 +384,30 @@ useEffect(() => {
               </div>
 
               {/* Row 3, Col 2: Location */}
-              <div className={styles.fieldGroup}>
-                <div className={styles.fieldIcon}><Globe size={18} /></div>
-                <select
-                  id="country"
-                  className={`${styles.fieldInput} ${styles.selectInput}`}
-                  value={form.country}
-                  onChange={set("country")}
-                >
-                  <option value="">Select Location</option>
-                  {COUNTRIES.map(c => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
+              <div className={styles.fieldWrapper}>
+                <div className={`${styles.fieldGroup} ${fieldErrors.country ? styles.fieldGroupError : ""}`}>
+                  <div className={styles.fieldIcon}><Globe size={18} /></div>
+                  <select
+                    id="country"
+                    className={`${styles.fieldInput} ${styles.selectInput}`}
+                    value={form.country}
+                    onChange={(e) => {
+                      setFieldErrors((prev) => ({ ...prev, country: "" }));
+                      set("country")(e);
+                    }}
+                  >
+                    <option value="">Select Location</option>
+                    {COUNTRIES.map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                {fieldErrors.country && <span className={styles.fieldErrorText}>{fieldErrors.country}</span>}
               </div>
 
               {/* Row 4, Col 1: Password */}
               <div className={styles.credentialCol}>
-                <div className={styles.fieldGroup}>
+                <div className={`${styles.fieldGroup} ${fieldErrors.password ? styles.fieldGroupError : ""}`}>
                   <div className={styles.fieldIcon}><Lock size={18} /></div>
                   <div className={styles.inputWrap}>
                     <input
@@ -375,9 +416,11 @@ useEffect(() => {
                       className={styles.fieldInput}
                       placeholder="Password"
                       value={form.password}
-                      onChange={set("password")}
+                      onChange={(e) => {
+                        setFieldErrors((prev) => ({ ...prev, password: "" }));
+                        set("password")(e);
+                      }}
                       autoComplete="new-password"
-                      required
                     />
                     <button
                       type="button"
@@ -391,6 +434,7 @@ useEffect(() => {
                 </div>
 
                 {/* Password strength */}
+                {fieldErrors.password && <span className={styles.fieldErrorText}>{fieldErrors.password}</span>}
                 {form.password ? (
                   <div className={styles.strengthBar}>
                     <div className={styles.strengthTrack}>
@@ -411,7 +455,7 @@ useEffect(() => {
 
               {/* Row 4, Col 2: Confirm Password */}
               <div className={styles.credentialCol}>
-                <div className={styles.fieldGroup}>
+                <div className={`${styles.fieldGroup} ${fieldErrors.confirmPassword ? styles.fieldGroupError : ""}`}>
                   <div className={styles.fieldIcon}><Lock size={18} /></div>
                   <div className={styles.inputWrap}>
                     <input
@@ -420,9 +464,11 @@ useEffect(() => {
                       className={styles.fieldInput}
                       placeholder="Confirm password"
                       value={form.confirmPassword}
-                      onChange={set("confirmPassword")}
+                      onChange={(e) => {
+                        setFieldErrors((prev) => ({ ...prev, confirmPassword: "" }));
+                        set("confirmPassword")(e);
+                      }}
                       autoComplete="new-password"
-                      required
                     />
                     <button
                       type="button"
@@ -436,6 +482,7 @@ useEffect(() => {
                 </div>
 
                 {/* Password match indicator */}
+                {fieldErrors.confirmPassword && <span className={styles.fieldErrorText}>{fieldErrors.confirmPassword}</span>}
                 {form.confirmPassword ? (
                   <div className={styles.strengthBar}>
                     <span
