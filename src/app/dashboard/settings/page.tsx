@@ -22,6 +22,7 @@ export default function SettingsPage() {
   const [profileName, setProfileName] = useState("");
   const [profileEmail, setProfileEmail] = useState("");
   const [profileCountry, setProfileCountry] = useState("");
+  const [profileFiscalCode, setProfileFiscalCode] = useState("");
   const [profileFile, setProfileFile] = useState<File | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
@@ -47,10 +48,10 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (user) {
-      debugger
       setProfileName(user.name || "");
       setProfileEmail(user.email || "");
       setProfileCountry((user as any).country || "");
+      setProfileFiscalCode((user as any).company?.fiscalCode || (user as any).fiscalCode || "");
       
       // Load companies for the dropdown (Fred system admin only)
       if (user.token && isSystemAdmin(user)) {
@@ -75,6 +76,7 @@ export default function SettingsPage() {
     const res = await updateProfile(user.token, {
       name: profileName,
       country: profileCountry,
+      fiscalCode: profileFiscalCode,
       file: profileFile || undefined,
     });
     setIsSavingProfile(false);
@@ -176,6 +178,14 @@ export default function SettingsPage() {
               onChange={setProfileCountry}
               placeholder="Select a country"
               options={COUNTRIES.map(c => ({ label: c, value: c }))}
+            />
+            <Input
+              id="profile-fiscal-code"
+              label="Fiscal Code (VAT N°)"
+              type="text"
+              value={profileFiscalCode}
+              onChange={(e) => setProfileFiscalCode(e.target.value)}
+              placeholder="Enter fiscal code / VAT number"
             />
           </div>
 

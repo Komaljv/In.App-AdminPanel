@@ -608,12 +608,13 @@ export async function getMe(authToken: string): Promise<ApiResponse<User>> {
 /** PUT /api/users/profile (multipart/form-data) */
 export async function updateProfile(
   authToken: string,
-  data: { name?: string; phoneNumber?: string; country?: string; password?: string; file?: File }
+  data: { name?: string; phoneNumber?: string; country?: string; fiscalCode?: string; password?: string; file?: File }
 ): Promise<ApiResponse> {
   const form = new FormData();
   if (data.name) form.append('name', data.name);
   if (data.phoneNumber) form.append('phoneNumber', data.phoneNumber);
   if (data.country) form.append('country', data.country);
+  if (data.fiscalCode !== undefined && data.fiscalCode.trim() !== "") form.append('fiscalCode', data.fiscalCode.trim());
   if (data.password) form.append('password', data.password);
   if (data.file) form.append('file', data.file);
   return call('/api/users/profile', { method: 'PUT', body: form }, authToken);
